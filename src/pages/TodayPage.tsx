@@ -104,7 +104,7 @@ export function TodayPage() {
                 <div className="mt-3 h-1.5 overflow-hidden rounded bg-stone-800"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} /></div>
                 <p className="mt-1.5 text-xs text-stone-400">{detail}</p>
                 {key === 'warmup' && st.empty && (
-                  <p className="mt-1 text-xs text-stone-500">Review a game in Game Review and your mistakes become warm-up puzzles.</p>
+                  <p className="mt-1 text-xs text-stone-500">Play a bot or review a game, and your mistakes become warm-up puzzles.</p>
                 )}
               </li>
             )

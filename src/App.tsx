@@ -14,6 +14,7 @@ import { WoodpeckerPage } from './pages/WoodpeckerPage'
 import { LessonRoute, LessonsPage } from './pages/LessonsPage'
 import { ReviewGameRoute, ReviewListPage } from './pages/ReviewPage'
 import { EndgameRoute, EndgamesPage } from './pages/EndgamesPage'
+import { PlayPage } from './pages/PlayPage'
 
 const NAV: { label: string; path?: string; milestone?: number }[] = [
   { label: 'Today', path: '' },
@@ -23,7 +24,7 @@ const NAV: { label: string; path?: string; milestone?: number }[] = [
   { label: 'Board Lab', path: 'board' },
   { label: 'Endgames', path: 'endgames' },
   { label: 'Game Review', path: 'review' },
-  { label: 'Play Bots', milestone: 4 },
+  { label: 'Play Bots', path: 'play' },
 ]
 const STEP_KEYS: StepKey[] = ['warmup', 'reviews', 'sprint', 'lesson']
 
@@ -42,6 +43,7 @@ export default function App() {
   else if (section === 'woodpecker') page = <WoodpeckerPage />
   else if (section === 'lessons' && route[1]) page = <LessonRoute key={route[1]} id={route[1]} />
   else if (section === 'lessons') page = <LessonsPage />
+  else if (section === 'play') page = <PlayPage />
   else if (section === 'endgames' && route[1]) page = <EndgameRoute key={route[1]} id={route[1]} />
   else if (section === 'endgames') page = <EndgamesPage />
   else if (section === 'review' && route[1]) page = <ReviewGameRoute key={route[1]} id={route[1]} />

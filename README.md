@@ -16,7 +16,7 @@ npm run build
 - [x] **M1 – Foundation & Board** (Board Lab page)
 - [x] **M2 – SRS, curriculum, puzzles, Woodpecker, daily queue & streaks**
 - [x] **M3 – Stockfish worker, game review & coach, blunder extractor, endgame simulator**
-- [ ] M4 – Maia bots via onnxruntime-web
+- [x] **M4 – Maia human-like bots (onnxruntime-web)**
 
 ## Milestone 2 overview
 
@@ -72,6 +72,29 @@ choice always counts as Best with zero loss.
 **Optional LLM coach**: not included yet. The rule-based coach covers the spec's motifs offline. An LLM layer
 could be fed the same `CoachNote` + PV data later.
 
+## Milestone 4 overview
+
+| Screen | What it does |
+|---|---|
+| **Play Bots** (`#/play`) | Five opponents: Pip 700, Rosa 1000, Kai 1300, Mira 1600, Viktor 1900. Every bot move comes from **Maia-3**, a neural network trained on human games and conditioned on the bot's Elo, so the bots make the kinds of mistakes real players at that level make. No random blunders from Stockfish. Choose White, Black or random. There's offer draw and resign, and the game survives a page reload. |
+| ↳ After the game | The finished game is saved and Stockfish analyses it automatically. *Review game* opens Game Review, and your worst moves become warm-up SRS cards (Milestone 3 pipeline). |
+
+**How the bots choose moves.** The board is encoded as 64×12 one-hot planes, mirrored when Black is to move. The
+network returns a policy over a 4352-move vocabulary plus win/draw/loss logits. The bot samples from the
+policy over legal moves, ignoring anything under 2%, so its play varies but stays human-like. It resigns
+after three turns in a row where Maia's own evaluation gives it under 4%, but never before move 20. It
+accepts a draw offer after move 20 when it doesn't think it is better. A pause of 0.5–1.4 s keeps the
+pace human. See `src/bots/`.
+
+**Runtime.** `onnxruntime-web` (CPU/WASM, single thread, so no cross-origin isolation headers are needed) runs in a
+module Web Worker (`src/bots/maia.worker.ts`). The model (`public/models/maia3.onnx`, 46 MB, float16
+weights) downloads with a progress bar on first use and is then kept in Cache Storage. One move takes about 130 ms.
+
+**Model and licence.** `maia3.onnx` is the Maia-3 network published by the University of Toronto CSSLab in
+[maia-platform-frontend](https://github.com/CSSLab/maia-platform-frontend) (**GPLv3**). The move-vocabulary
+layout and input encoding follow that project. Combined with Stockfish (also GPLv3), a distributed build of
+ChessPath should be released under the GPLv3.
+
 ## Layout
 
 ```
@@ -92,7 +115,8 @@ src/
   lib/analysis/           win%/accuracy, phases, ECO book, classification, coach, review pipeline
   lib/endgames/           drill definitions + strict win/draw verdicts (engine-verified in tests)
   db/games.ts             game import, analysis + blunder-card pipeline
-  pages/                  Today, SessionStep, Puzzles, Woodpecker, Lessons, BoardLab, Review, Endgames
+  bots/                   Maia encoding, worker + client, bot roster, game rules (resign/draw/PGN)
+  pages/                  Today, SessionStep, Puzzles, Woodpecker, Lessons, BoardLab, Review, Endgames, Play
 ```
 
 ## Design notes

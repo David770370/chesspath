@@ -32,7 +32,7 @@ export function SessionStepPage({ step }: { step: StepKey }) {
     <div className="mx-auto mt-10 max-w-md rounded-xl border border-emerald-800 bg-emerald-950/40 p-6 text-center" data-testid="step-done">
       <p className="text-4xl">✓</p>
       <h2 className="mt-2 text-xl font-bold">{TITLES[step]} {st.empty ? '— nothing due' : 'complete'}</h2>
-      {st.empty && step === 'warmup' && <p className="mt-2 text-sm text-stone-400">No blunders from your games yet. Import a game in <a className="underline" href="#/review">Game Review</a> and your worst moves show up here as puzzles.</p>}
+      {st.empty && step === 'warmup' && <p className="mt-2 text-sm text-stone-400">No blunders from your games yet. <a className="underline" href="#/play">Play a bot</a> or import a game in <a className="underline" href="#/review">Game Review</a>, and your worst moves show up here as puzzles.</p>}
       <div className="mt-5 flex justify-center gap-2">
         <Button onClick={() => navigate('/')}>Back to Today</Button>
         {nextStep && <Button variant="primary" onClick={() => navigate(`/today/${nextStep}`)}>Next: {TITLES[nextStep]} →</Button>}
