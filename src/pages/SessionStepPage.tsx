@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
-import { activeWoodpeckerSet, currentCycle, getOrCreateSession, recordSessionAttempt, recordSessionLesson, recordSprintSolve } from '../db/repo'
+import { activeWoodpeckerSet, currentCycle, getOrCreateSession, recordDrillResult, recordSessionAttempt, recordSessionDrill, recordSessionLesson, recordSprintSolve } from '../db/repo'
 import { dayKey } from '../lib/dates'
 import { STEPS, stepState, type StepKey } from '../lib/daily/plan'
 import { navigate } from '../lib/router'
 import { lessonById } from '../data/lessons'
 import { PuzzlePlayer, type PuzzleOutcome } from '../components/puzzle/PuzzlePlayer'
 import { LessonPlayer } from '../components/lesson/LessonPlayer'
+import { EndgameTrainer } from '../components/endgame/EndgameTrainer'
+import { drillById } from '../lib/endgames/drills'
 import { Button } from '../components/ui'
 import { useStopwatch } from '../hooks/useStopwatch'
 import { formatMs } from '../lib/ui/format'
 
-const TITLES: Record<StepKey, string> = { warmup: 'Blunder warm-up', reviews: 'SRS reviews', sprint: 'Woodpecker sprint', lesson: 'Lesson' }
+const TITLES: Record<StepKey, string> = { warmup: 'Blunder warm-up', reviews: 'SRS reviews', sprint: 'Woodpecker sprint', lesson: 'Lesson / Endgame drill' }
 
 export function SessionStepPage({ step }: { step: StepKey }) {
   const today = dayKey()
@@ -30,7 +32,7 @@ export function SessionStepPage({ step }: { step: StepKey }) {
     <div className="mx-auto mt-10 max-w-md rounded-xl border border-emerald-800 bg-emerald-950/40 p-6 text-center" data-testid="step-done">
       <p className="text-4xl">✓</p>
       <h2 className="mt-2 text-xl font-bold">{TITLES[step]} {st.empty ? '— nothing due' : 'complete'}</h2>
-      {st.empty && step === 'warmup' && <p className="mt-2 text-sm text-stone-400">No blunders from your games yet. Once you play and analyse games (Milestones 3–4), your mistakes show up here.</p>}
+      {st.empty && step === 'warmup' && <p className="mt-2 text-sm text-stone-400">No blunders from your games yet. Import a game in <a className="underline" href="#/review">Game Review</a> and your worst moves show up here as puzzles.</p>}
       <div className="mt-5 flex justify-center gap-2">
         <Button onClick={() => navigate('/')}>Back to Today</Button>
         {nextStep && <Button variant="primary" onClick={() => navigate(`/today/${nextStep}`)}>Next: {TITLES[nextStep]} →</Button>}
@@ -49,6 +51,16 @@ export function SessionStepPage({ step }: { step: StepKey }) {
   )
 
   if (st.complete && !engaged && step !== 'lesson') return <div className="mx-auto max-w-6xl p-4">{header}{doneView}</div>
+  if (step === 'lesson' && session.plan.drill) {
+    const drill = drillById(session.plan.drill)
+    if (!drill || session.progress.lessonDone) return <div className="mx-auto max-w-6xl p-4">{header}{doneView}</div>
+    return (
+      <div className="mx-auto max-w-6xl p-4">
+        {header}
+        <DrillStep date={today} drillId={drill.id} />
+      </div>
+    )
+  }
   if (step === 'lesson') {
     const lesson = session.plan.lesson && lessonById(session.plan.lesson.lessonId)
     if (!lesson || session.progress.lessonDone) return <div className="mx-auto max-w-6xl p-4">{header}{doneView}</div>
@@ -159,5 +171,30 @@ function SprintRunner({ date, remaining, onEngaged }: { date: string; remaining:
         </div>
       }
     />
+  )
+}
+
+/** Daily step 4 on drill days: complete the drill, or after three honest tries, move on. */
+function DrillStep({ date, drillId }: { date: string; drillId: string }) {
+  const drill = drillById(drillId)!
+  const [fails, setFails] = useState(0)
+  const [won, setWon] = useState(false)
+  return (
+    <>
+      <EndgameTrainer
+        drill={drill}
+        onResult={(ok) => {
+          void recordDrillResult(drillId, ok)
+          if (ok) setWon(true)
+          else setFails((f) => f + 1)
+        }}
+      />
+      {(won || fails >= 3) && (
+        <div className="mt-4 flex items-center justify-end gap-3">
+          {!won && <span className="text-sm text-stone-400">Tough one — it will come back in a later session.</span>}
+          <Button variant="primary" onClick={() => void recordSessionDrill(date, drillId)}>Finish step</Button>
+        </div>
+      )}
+    </>
   )
 }

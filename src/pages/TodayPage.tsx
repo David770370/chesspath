@@ -6,6 +6,7 @@ import { dayKey } from '../lib/dates'
 import { STEPS, sessionComplete, stepState, type StepKey } from '../lib/daily/plan'
 import { viewStreak } from '../lib/streak'
 import { lessonById } from '../data/lessons'
+import { drillById } from '../lib/endgames/drills'
 import { navigate } from '../lib/router'
 import { Button } from '../components/ui'
 
@@ -13,7 +14,7 @@ const STEP_INFO: Record<StepKey, { n: number; title: string; blurb: string }> = 
   warmup: { n: 1, title: 'Blunder warm-up', blurb: 'Positions from your own recent losses.' },
   reviews: { n: 2, title: 'Spaced-repetition reviews', blurb: 'Tactics and lines due today (SM-2).' },
   sprint: { n: 3, title: 'Woodpecker sprint', blurb: 'Speed run through your fixed puzzle set.' },
-  lesson: { n: 4, title: 'Lesson', blurb: 'Your next curriculum bite.' },
+  lesson: { n: 4, title: 'Lesson or Endgame drill', blurb: 'A curriculum bite, alternating with endgame technique.' },
 }
 
 export function TodayPage() {
@@ -84,7 +85,7 @@ export function TodayPage() {
             let detail = `${st.done}/${st.total}`
             if (key === 'warmup' && st.empty) detail = 'No blunders yet'
             if (key === 'sprint' && wp) detail += ` · Cycle ${wp.currentCycle}/${wp.totalCycles}`
-            if (key === 'lesson') detail = session.plan.lesson ? lessonById(session.plan.lesson.lessonId)?.title ?? '' : 'All lessons done'
+            if (key === 'lesson') detail = session.plan.drill ? `Endgame: ${drillById(session.plan.drill)?.title ?? ''}` : session.plan.lesson ? lessonById(session.plan.lesson.lessonId)?.title ?? '' : 'All lessons done'
             const pct = st.total ? (st.done / st.total) * 100 : 100
             return (
               <li key={key} data-testid={`step-${key}`} className={`rounded-xl border p-4 ${st.complete ? 'border-emerald-900 bg-emerald-950/20' : 'border-stone-800 bg-stone-900/70'}`}>
@@ -103,7 +104,7 @@ export function TodayPage() {
                 <div className="mt-3 h-1.5 overflow-hidden rounded bg-stone-800"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} /></div>
                 <p className="mt-1.5 text-xs text-stone-400">{detail}</p>
                 {key === 'warmup' && st.empty && (
-                  <p className="mt-1 text-xs text-stone-500">Mistakes from your games become warm-up puzzles automatically once game analysis arrives (Milestones 3–4).</p>
+                  <p className="mt-1 text-xs text-stone-500">Review a game in Game Review and your mistakes become warm-up puzzles.</p>
                 )}
               </li>
             )

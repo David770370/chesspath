@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
   activeWoodpeckerSet, addPuzzleToDeck, completeLesson, createWoodpeckerSet, cycleTargetMs, ensureSeeded, getOrCreateSession,
-  getProfile, nextTrainerPuzzle, recordRatedAttempt, recordSessionAttempt, recordSessionLesson, recordSprintSolve, recordWoodpeckerSolve,
+  getProfile, nextTrainerPuzzle, recordRatedAttempt, recordSessionAttempt, recordSessionLesson, recordSprintSolve, recordWoodpeckerSolve, nextDrillId, recordDrillResult, recordSessionDrill,
 } from './repo'
 import puzzles from '../data/puzzles.json'
+import { stepState } from '../lib/daily/plan'
 
 const clean = { solved: true, firstTry: true, usedHint: false, ms: 4000 }
 const miss = { solved: true, firstTry: false, usedHint: false, ms: 9000 }
@@ -124,5 +125,27 @@ describe('daily session', () => {
     const due = await db.srsItems.bulkGet(s2.plan.reviews.slice(0, 10))
     expect(due.filter((c) => c && c.createdAt === '2026-01-01').length).toBeGreaterThanOrEqual(10)
     expect(s2.plan.lesson?.lessonId).toBe('hanging-pieces')
+  })
+
+  it('step 4 alternates lesson → endgame drill, and drills track progress', async () => {
+    const d1 = '2026-02-01'
+    const s1 = await getOrCreateSession(d1)
+    expect(s1.plan.lesson?.lessonId).toBe('opening-principles')
+    expect(s1.plan.drill).toBeNull()
+    await recordSessionLesson(d1, 'opening-principles')
+    const s2 = await getOrCreateSession('2026-02-02')
+    expect(s2.plan.lesson).toBeNull()
+    expect(s2.plan.drill).toBe('kqk')
+    expect(stepState(s2.plan, s2.progress, 'lesson')).toMatchObject({ total: 1, complete: false })
+    await recordDrillResult('kqk', false)
+    expect(await nextDrillId()).toBe('kqk') // not yet solved
+    await recordDrillResult('kqk', true)
+    expect(await nextDrillId()).toBe('krk')
+    const after = await recordSessionDrill('2026-02-02', 'kqk')
+    expect(after.progress.lessonDone).toBe(true)
+    expect(await db.drillProgress.get('kqk')).toMatchObject({ attempts: 2, successes: 1, lastResult: 'success' })
+    // the day after a drill is a lesson day again
+    const s3 = await getOrCreateSession('2026-02-03')
+    expect(s3.plan.lesson?.lessonId).toBe('hanging-pieces')
   })
 })

@@ -5,6 +5,7 @@
 import { db, type AttemptRow, type DailySessionRow, type ProfileRow, type WoodpeckerSetRow } from './db'
 import puzzleRows from '../data/puzzles.json'
 import { LESSONS } from '../data/lessons'
+import { DRILLS } from '../lib/endgames/drills'
 import { fromLichess, type Puzzle } from '../lib/puzzles/lichess'
 import { dayKey, type DayKey } from '../lib/dates'
 import { newSm2State, reviewItem } from '../lib/srs/sm2'
@@ -239,7 +240,7 @@ export async function getOrCreateSession(today = dayKey()): Promise<DailySession
   let wp = await activeWoodpeckerSet()
   if (!wp) wp = await createWoodpeckerSet({ rating })
 
-  return db.transaction('rw', [db.sessions, db.srsItems, db.puzzles, db.lessonProgress], async () => {
+  return db.transaction('rw', [db.sessions, db.srsItems, db.puzzles, db.lessonProgress, db.drillProgress], async () => {
     const again = await db.sessions.get(today)
     if (again) return again
     const items = await db.srsItems.toArray()
@@ -252,12 +253,17 @@ export async function getOrCreateSession(today = dayKey()): Promise<DailySession
       .map((p) => p.id)
     const completed = new Set((await db.lessonProgress.toArray()).map((l) => l.lessonId))
     const cyc = currentCycle(wp!)
+    // Step 4 alternates: a completed lesson yesterday (or no lessons left) → an endgame drill today.
+    const lesson = nextLessonId(completed)
+    const prev = await db.sessions.where('date').below(today).last()
+    const drillDay = !lesson || Boolean(prev?.plan.lesson && prev.progress.lessonDone)
     const plan = buildDailyPlan({
       today,
       items,
       newPuzzleIds: fresh,
       woodpecker: { setId: wp!.id, cycle: cyc.cycle, index: cyc.index, size: wp!.puzzleIds.length },
-      lesson: nextLessonId(completed),
+      lesson: drillDay ? null : lesson,
+      drill: drillDay ? await nextDrillId() : null,
     })
     for (const pid of plan.introduced) {
       const p = await db.puzzles.get(pid)
@@ -348,4 +354,31 @@ function shuffle<T>(arr: T[], seed: number): T[] {
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
+}
+
+// ───────────────────────── Endgame drills (Milestone 3) ─────────────────────────
+
+/** First drill never completed (in curriculum order); after that, the least recently practised. */
+export async function nextDrillId(): Promise<string> {
+  const prog = new Map((await db.drillProgress.toArray()).map((p) => [p.drillId, p]))
+  const fresh = DRILLS.find((d) => !prog.get(d.id)?.successes)
+  if (fresh) return fresh.id
+  return [...DRILLS].sort((a, b) => (prog.get(a.id)?.lastAt ?? 0) - (prog.get(b.id)?.lastAt ?? 0))[0].id
+}
+
+export async function recordDrillResult(drillId: string, success: boolean) {
+  await db.transaction('rw', db.drillProgress, async () => {
+    const p = (await db.drillProgress.get(drillId)) ?? { drillId, attempts: 0, successes: 0 }
+    await db.drillProgress.put({ ...p, attempts: p.attempts + 1, successes: p.successes + (success ? 1 : 0), lastResult: success ? 'success' : 'fail', lastAt: Date.now() })
+  })
+}
+
+/** Daily step 4 when it is a drill: done once the drill is completed (or the user gives up after trying). */
+export async function recordSessionDrill(date: DayKey, drillId: string): Promise<SessionUpdate> {
+  return db.transaction('rw', db.sessions, db.profile, async () => {
+    const s = await db.sessions.get(date)
+    if (!s) throw new Error('No session')
+    if (s.plan.drill !== drillId) return s
+    return finishIfComplete({ ...s, progress: { ...s.progress, lessonDone: true } })
+  })
 }

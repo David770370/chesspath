@@ -15,7 +15,7 @@ npm run build
 
 - [x] **M1 – Foundation & Board** (Board Lab page)
 - [x] **M2 – SRS, curriculum, puzzles, Woodpecker, daily queue & streaks**
-- [ ] M3 – Stockfish worker, endgame simulator, blunder extractor, game review/coach
+- [x] **M3 – Stockfish worker, game review & coach, blunder extractor, endgame simulator**
 - [ ] M4 – Maia bots via onnxruntime-web
 
 ## Milestone 2 overview
@@ -44,6 +44,34 @@ signal and spread over 700–1900. `parseLichessCsv()` can import the full Liche
 **Persistence** is IndexedDB via Dexie (`src/db/db.ts`): plain-JSON rows with string keys and ISO day
 strings, one table per future Postgres table.
 
+## Milestone 3 overview
+
+| Screen | What it does |
+|---|---|
+| **Game Review** (`#/review`) | Paste a PGN (or press *Review game* in Board Lab). Stockfish analyses every position (depth 12, MultiPV 2) in a Web Worker. You get an eval graph with key-moment markers, an eval bar, accuracy overall and by phase (opening/middlegame/endgame), the opening name and ECO code with the move that left the book, and a classification for every move (Book, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder). |
+| ↳ Coach | Rule-based, plain-English explanations built from the engine line and the board: hanging piece, fork, pin, skewer, discovered attack, allowed mate, king safety, missed mate or win. Arrows are drawn on the board. The best move stays hidden until you reveal it. |
+| ↳ Key moments | *Next key moment* jumps to your next mistake. *Retry move* lets you find a better move: the engine checks any alternative you try. *Show follow-up* animates the refutation, 3–5 moves deep. |
+| ↳ Blunder loop | Your 3 worst moves (Δ ≥ 200 cp, or a missed mate or win) become `user_blunder` SRS cards. If today's session is still open they join its warm-up; otherwise they lead the next one. |
+| **Endgames** (`#/endgames`) | 10 drills against full-strength Stockfish: Q and R mates, opposition and key squares, K+P defence, a pawn breakthrough race, Lucena, Philidor, Vancura, and the bishop-and-knight mate. **Strict mode:** if your move turns a win into a draw (eval below +1.5, or any rules draw), or a draw into a loss, the drill stops, shows the move that kept it as a green arrow, and offers a reset. |
+| **Today**, step 4 | Alternates by day: after a completed lesson the next session gives an endgame drill, then a lesson again. Once all lessons are done, it is drills only. |
+
+**Engine.** Stockfish 19 "lite single-threaded" WASM build (npm `stockfish`, **GPLv3**). It is copied to
+`public/engine/` by `scripts/copy-engine.mjs` (this runs automatically before `dev`, `build` and `test`) and runs as a
+classic Web Worker. `src/engine/engine.ts` queues UCI searches one at a time, so the review, retry checks
+and endgame drills can share one worker. Tests drive the same class through a Node child process.
+*Distributing a build that includes Stockfish means complying with the GPLv3.*
+
+**Accuracy and classification** follow Lichess's open formulas: win% = 50 + 50·(2/(1+e^(−0.00368·cp)) − 1).
+Move accuracy is computed from the win% drop, and game accuracy is the mean of the arithmetic and harmonic means.
+Centipawn-loss bands are capped by Lichess's win%-drop thresholds (5/10/15). A move equal to the engine's
+choice always counts as Best with zero loss.
+
+**Openings**: `src/data/openings.json` is built from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+(CC0) by `scripts/build-openings.mjs`. It holds 3,865 EPD-keyed positions, so transpositions are recognised, and loads lazily (62 KB gzipped).
+
+**Optional LLM coach**: not included yet. The rule-based coach covers the spec's motifs offline. An LLM layer
+could be fed the same `CoachNote` + PV data later.
+
 ## Layout
 
 ```
@@ -60,7 +88,11 @@ src/
   db/                     Dexie schema + repository (tested with fake-indexeddb)
   data/                   puzzles.json, lessons.ts (curriculum)
   components/puzzle/      PuzzlePlayer (shared by reviews, trainer, Woodpecker, lessons)
-  pages/                  Today, SessionStep, Puzzles, Woodpecker, Lessons, BoardLab
+  engine/                 Stockfish UCI wrapper (Web Worker; Node transport for tests)
+  lib/analysis/           win%/accuracy, phases, ECO book, classification, coach, review pipeline
+  lib/endgames/           drill definitions + strict win/draw verdicts (engine-verified in tests)
+  db/games.ts             game import, analysis + blunder-card pipeline
+  pages/                  Today, SessionStep, Puzzles, Woodpecker, Lessons, BoardLab, Review, Endgames
 ```
 
 ## Design notes
@@ -72,7 +104,6 @@ src/
   the later moves (analysis-board behaviour).
 - **Arrows:** user-drawn shapes are chessground's native right-drag drawing; programmatic
   annotations (engine arrows, lessons, threats) go through the `autoShapes` prop.
-- `hangingPieces()` is the seed of Module F's "hanging piece" coach heuristic.
 
 ## Keyboard
 

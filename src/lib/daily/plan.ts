@@ -21,8 +21,10 @@ export interface DailyPlan {
   introduced: string[]
   /** Step 3: a slice of the active Woodpecker set. */
   sprint: { setId: string; cycle: number; startIndex: number; count: number } | null
-  /** Step 4: next lesson in the curriculum (null when everything available is done). */
+  /** Step 4: next lesson in the curriculum (null when everything available is done)… */
   lesson: { lessonId: string; review: boolean } | null
+  /** …or, on alternate days, an endgame drill (Milestone 3). */
+  drill?: string | null
 }
 
 export interface PlanInputs {
@@ -33,6 +35,7 @@ export interface PlanInputs {
   newPuzzleIds: string[]
   woodpecker: { setId: string; cycle: number; index: number; size: number } | null
   lesson: { lessonId: string; review: boolean } | null
+  drill?: string | null
 }
 
 const overdueFirst = (a: SRSItem, b: SRSItem) =>
@@ -67,7 +70,7 @@ export function buildDailyPlan(input: PlanInputs): DailyPlan {
     ? { setId: wp.setId, cycle: wp.cycle, startIndex: wp.index, count: Math.min(SPRINT_COUNT, Math.max(0, wp.size - wp.index)) || Math.min(SPRINT_COUNT, wp.size) }
     : null
 
-  return { date: today, warmup, reviews: [...reviews, ...introduced.map((id) => `puzzle:${id}`)], introduced, sprint, lesson: input.lesson }
+  return { date: today, warmup, reviews: [...reviews, ...introduced.map((id) => `puzzle:${id}`)], introduced, sprint, lesson: input.lesson, drill: input.drill ?? null }
 }
 
 export type StepKey = 'warmup' | 'reviews' | 'sprint' | 'lesson'
@@ -99,8 +102,10 @@ export function stepState(plan: DailyPlan, p: SessionProgress, step: StepKey): {
       const total = plan.sprint?.count ?? 0
       return { done: Math.min(p.sprintDone, total), total, complete: p.sprintDone >= total, empty: total === 0 }
     }
-    case 'lesson':
-      return { done: p.lessonDone ? 1 : 0, total: plan.lesson ? 1 : 0, complete: p.lessonDone || !plan.lesson, empty: !plan.lesson }
+    case 'lesson': {
+      const has = Boolean(plan.lesson || plan.drill)
+      return { done: p.lessonDone ? 1 : 0, total: has ? 1 : 0, complete: p.lessonDone || !has, empty: !has }
+    }
   }
 }
 
