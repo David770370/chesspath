@@ -15,6 +15,8 @@ export interface SRSItem {
   setupFen?: string
   setupMove?: string
   solutionMoves: string[]
+  /** Other first moves accepted as correct (near-equal engine alternatives). */
+  alsoAccept?: string[]
   themeTags: string[]
   rating: number
   /** SM-2 state */

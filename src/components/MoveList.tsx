@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Move } from 'chess.js'
 
 /** Two-column SAN move list; click a move to jump to that position. */
-export function MoveList({ moves, ply, startsWithBlack, onSelect }: {
+export function MoveList({ moves, ply, startsWithBlack, onSelect, annotate }: {
   moves: Move[]
+  /** Optional badge after a move (e.g. Game Review classification), by move index. */
+  annotate?: (index: number) => ReactNode
   ply: number
   startsWithBlack: boolean
   onSelect: (ply: number) => void
@@ -46,6 +48,7 @@ export function MoveList({ moves, ply, startsWithBlack, onSelect }: {
                 className={`px-2 py-1 text-left font-medium hover:bg-stone-700 ${active ? 'bg-emerald-800 text-white' : 'text-stone-200'}`}
               >
                 {m.san}
+                {annotate?.(idx)}
               </button>
             )
           })}

@@ -97,7 +97,7 @@ function CardRunner({ date, step, ids, done, onEngaged }: { date: string; step: 
   return (
     <PuzzlePlayer
       key={`${current}-${attempt}`}
-      puzzle={{ id: card.id, fen: card.fen, solutionMoves: card.solutionMoves, setupFen: card.setupFen, setupMove: card.setupMove }}
+      puzzle={{ id: card.id, fen: card.fen, solutionMoves: card.solutionMoves, setupFen: card.setupFen, setupMove: card.setupMove, alsoAccept: card.alsoAccept }}
       prompt={card.title}
       onComplete={onComplete}
       onNext={onNext}

@@ -5,10 +5,13 @@ import { PromotionDialog } from '../components/board/PromotionDialog'
 import { MoveList } from '../components/MoveList'
 import { Button, Panel, Toggle } from '../components/ui'
 import { useChessGame } from '../hooks/useChessGame'
-import { availableCaptures, describeStatus, hangingPieces, isPromotionMove, pieceName } from '../lib/chess/logic'
+import { availableCaptures, colorOf, describeStatus, hangingPieces, isPromotionMove, pieceName } from '../lib/chess/logic'
 import type { PromotionPiece, Side } from '../lib/chess/types'
 import { SAMPLE_GAMES, SAMPLE_POSITIONS } from '../lib/chess/samples'
 import { isSoundEnabled, playSound, setSoundEnabled } from '../lib/audio/sounds'
+import { importGame } from '../db/games'
+import { startAnalysis } from '../lib/analysis/jobs'
+import { navigate } from '../lib/router'
 
 /** Milestone 1 sandbox: interactive analysis board with FEN/PGN I/O, arrows and overlays. */
 export function BoardLab() {
@@ -103,6 +106,16 @@ export function BoardLab() {
     setPgnInput('')
   }
 
+  const reviewGame = async () => {
+    try {
+      const g = await importGame({ pgn: game.pgn(), userColor: colorOf(orientation), source: 'board' })
+      startAnalysis(g.id)
+      navigate(`/review/${g.id}`)
+    } catch (e) {
+      flash('error', (e as Error).message)
+    }
+  }
+
   const gameOver = game.status.kind !== 'playing'
   const total = game.record.moves.length
   const headers = game.record.headers
@@ -155,6 +168,7 @@ export function BoardLab() {
             <Button onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} title="Flip board (F)">⇅ Flip</Button>
             <Button onClick={game.undo} disabled={game.ply === 0}>Undo</Button>
             <Button onClick={() => { game.reset(); setMessage(null) }}>New</Button>
+            <Button variant="primary" disabled={total < 2} onClick={reviewGame} title="Analyse this game with Stockfish (you play the side at the bottom)">Review game</Button>
           </div>
         </div>
 

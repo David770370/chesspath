@@ -5,6 +5,8 @@ import type { DailyPlan, SessionProgress } from '../lib/daily/plan'
 import type { RatingState } from '../lib/rating/elo'
 import type { StreakState } from '../lib/streak'
 import type { DayKey } from '../lib/dates'
+import type { GameAnalysis } from '../lib/analysis/review'
+import type { Color } from 'chess.js'
 
 /*
  * Offline-first persistence (IndexedDB via Dexie). Every table has a string/number primary key
@@ -61,6 +63,33 @@ export interface DailySessionRow {
   completedAt?: number
 }
 
+export interface GameRow {
+  id: string
+  createdAt: number
+  source: 'import' | 'board' | 'bot'
+  pgn: string
+  white: string
+  black: string
+  result: string
+  date?: string
+  /** Which side the user played (reviews, accuracy and blunders are about this side). */
+  userColor: Color
+  plies: number
+  analysis?: GameAnalysis
+  /** SRS ids of blunder cards created from this game. */
+  blunderCards?: string[]
+  /** Bot metadata (Milestone 4). */
+  bot?: { elo: number }
+}
+
+export interface DrillProgressRow {
+  drillId: string
+  attempts: number
+  successes: number
+  lastResult?: 'success' | 'fail'
+  lastAt?: number
+}
+
 export interface ProfileRow {
   id: 'me'
   puzzleRating: RatingState
@@ -77,6 +106,8 @@ export class ChessPathDB extends Dexie {
   woodpeckerSets!: EntityTable<WoodpeckerSetRow, 'id'>
   sessions!: EntityTable<DailySessionRow, 'date'>
   profile!: EntityTable<ProfileRow, 'id'>
+  games!: EntityTable<GameRow, 'id'>
+  drillProgress!: EntityTable<DrillProgressRow, 'drillId'>
 
   constructor(name = 'chesspath') {
     super(name)
@@ -88,6 +119,11 @@ export class ChessPathDB extends Dexie {
       woodpeckerSets: 'id, status, createdAt',
       sessions: 'date',
       profile: 'id',
+    })
+    // v2 (Milestone 3): games for review/blunder extraction, endgame drill progress.
+    this.version(2).stores({
+      games: 'id, createdAt, source',
+      drillProgress: 'drillId',
     })
   }
 }
