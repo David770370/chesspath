@@ -95,6 +95,33 @@ weights) downloads with a progress bar on first use and is then kept in Cache St
 layout and input encoding follow that project. Combined with Stockfish (also GPLv3), a distributed build of
 ChessPath should be released under the GPLv3.
 
+## iPhone / iPad app (Capacitor + Xcode)
+
+The `ios/` folder is a ready-made Xcode project ([Capacitor](https://capacitorjs.com) 9). The app shows the built
+site in a native web view, and everything ships inside the app: Stockfish, the Maia network, puzzles and openings.
+So it works offline from the first launch, with no model download. Requires a Mac with Xcode and **Node.js 24+**.
+
+```bash
+npm install
+npm run ios        # build the site, copy it into ios/, open Xcode
+```
+
+In Xcode: select the **App** target → **Signing & Capabilities** → set **Team** to your Apple ID. If Xcode says the
+bundle identifier is taken, change `io.github.david770370.chesspath` to something unique, both there and in
+`capacitor.config.ts`. Then connect your iPhone (Settings → Privacy & Security → Developer Mode on), pick it as the run
+destination and press ▶. The first time, trust the developer on the phone: Settings → General → VPN & Device
+Management. On an Apple Silicon Mac you can also run it on **My Mac (Designed for iPad)**.
+
+After changing the code, run `npm run ios:sync` and press ▶ again.
+
+- **Free Apple ID:** the app runs for 7 days, then reinstall it from Xcode. A paid developer account ($99/yr)
+  makes that a year and adds TestFlight.
+- **Storage:** progress is stored in the app's own web storage, separate from any browser. iOS may clear it
+  if the device runs very low on space.
+- **App Store:** Stockfish and Maia are GPLv3, which is widely considered incompatible with App Store distribution
+  terms. Fine for your own devices; get advice before publishing.
+- Icon and launch screen are generated from `assets/` (`assets/icon.svg`).
+
 ## Layout
 
 ```

@@ -16,7 +16,7 @@ import { ReviewGameRoute, ReviewListPage } from './pages/ReviewPage'
 import { EndgameRoute, EndgamesPage } from './pages/EndgamesPage'
 import { PlayPage } from './pages/PlayPage'
 
-const NAV: { label: string; path?: string; milestone?: number }[] = [
+const NAV: { label: string; path?: string }[] = [
   { label: 'Today', path: '' },
   { label: 'Puzzles', path: 'puzzles' },
   { label: 'Woodpecker', path: 'woodpecker' },
@@ -55,29 +55,26 @@ export default function App() {
     <div className="min-h-screen">
       <header className="border-b border-stone-800 bg-stone-900">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <a href="#/" className="text-lg font-bold tracking-tight">
+          <a href="#/" className="order-1 text-lg font-bold tracking-tight">
             Chess<span className="text-emerald-400">Path</span>
           </a>
-          <nav className="flex flex-1 flex-wrap gap-1 text-sm">
+          {/* Phones: one swipeable row of tabs under the logo. Desktop: inline, wrapping. */}
+          <nav className="order-3 -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 text-sm [scrollbar-width:none] lg:order-2 lg:mx-0 lg:w-auto lg:flex-1 lg:flex-wrap lg:overflow-visible lg:px-0">
             {NAV.map((n) =>
               n.path !== undefined ? (
                 <a
                   key={n.label}
                   href={`#/${n.path}`}
                   aria-current={activeSection === n.path ? 'page' : undefined}
-                  className={`rounded-md px-3 py-1 ${activeSection === n.path ? 'bg-stone-800 font-medium text-white' : 'text-stone-300 hover:bg-stone-800/60'}`}
+                  className={`shrink-0 rounded-md px-3 py-1 whitespace-nowrap ${activeSection === n.path ? 'bg-stone-800 font-medium text-white' : 'text-stone-300 hover:bg-stone-800/60'}`}
                 >
                   {n.label}
                 </a>
-              ) : (
-                <span key={n.label} title={`Coming in Milestone ${n.milestone}`} className="cursor-not-allowed rounded-md px-3 py-1 text-stone-600">
-                  {n.label}
-                </span>
-              ),
+              ) : null,
             )}
           </nav>
           {profile && (
-            <div className="flex items-center gap-3 text-sm tabular-nums" aria-label="Streak and rating">
+            <div className="order-2 ml-auto flex items-center gap-3 text-sm tabular-nums lg:order-3 lg:ml-0" aria-label="Streak and rating">
               <span title="Day streak">🔥 {streak?.current ?? 0}</span>
               <span title="Puzzle rating" className="text-stone-400">♟ {profile.puzzleRating.rating}</span>
             </div>

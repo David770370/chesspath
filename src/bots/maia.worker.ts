@@ -19,13 +19,19 @@ const CACHE = 'chesspath-models-v1'
 let session: Promise<ort.InferenceSession> | null = null
 const post = (m: MaiaResponse) => self.postMessage(m)
 
-/** Fetch the model once, reporting progress, and keep it in Cache Storage for later visits. */
+/**
+ * Fetch the model once, reporting progress, and keep it in Cache Storage for later visits.
+ * Inside the iOS app (capacitor:// scheme) the model is bundled with the app, so there is nothing
+ * to cache, and streaming may be unavailable: both fall back gracefully.
+ */
 async function loadModel(url: string): Promise<{ bytes: Uint8Array; fromCache: boolean }> {
-  const cache = 'caches' in self ? await caches.open(CACHE).catch(() => null) : null
-  const hit = await cache?.match(url)
+  const web = /^https?:/.test(url)
+  const cache = web && 'caches' in self ? await caches.open(CACHE).catch(() => null) : null
+  const hit = await cache?.match(url).catch(() => undefined)
   if (hit) return { bytes: new Uint8Array(await hit.arrayBuffer()), fromCache: true }
   const res = await fetch(url)
-  if (!res.ok || !res.body) throw new Error(`Could not download the Maia model (HTTP ${res.status})`)
+  if (!res.ok && res.status !== 0) throw new Error(`Could not download the Maia model (HTTP ${res.status})`)
+  if (!res.body) return { bytes: new Uint8Array(await res.arrayBuffer()), fromCache: !web }
   const total = Number(res.headers.get('content-length')) || 45_683_801
   const reader = res.body.getReader()
   const chunks: Uint8Array[] = []
@@ -47,8 +53,8 @@ async function loadModel(url: string): Promise<{ bytes: Uint8Array; fromCache: b
     bytes.set(c, off)
     off += c.length
   }
-  await cache?.put(url, new Response(bytes, { headers: { 'content-type': 'application/octet-stream' } })).catch(() => undefined)
-  return { bytes, fromCache: false }
+  if (cache) await cache.put(url, new Response(bytes, { headers: { 'content-type': 'application/octet-stream' } })).catch(() => undefined)
+  return { bytes, fromCache: !web }
 }
 
 self.onmessage = async (e: MessageEvent<MaiaRequest>) => {
