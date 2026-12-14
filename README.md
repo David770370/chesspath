@@ -14,9 +14,35 @@ npm run build
 ## Milestone status
 
 - [x] **M1 – Foundation & Board** (Board Lab page)
-- [ ] M2 – SRS, curriculum, puzzles, Woodpecker, daily queue & streaks
+- [x] **M2 – SRS, curriculum, puzzles, Woodpecker, daily queue & streaks**
 - [ ] M3 – Stockfish worker, endgame simulator, blunder extractor, game review/coach
 - [ ] M4 – Maia bots via onnxruntime-web
+
+## Milestone 2 overview
+
+| Screen | What it does |
+|---|---|
+| **Today** (`#/`) | Builds the Dynamic Daily Queue the first time you open the app each day: blunder warm-up → 10 SRS reviews → 15-puzzle Woodpecker sprint → next lesson. Streak + freezes. |
+| **Puzzles** | Rated trainer (simplified Elo, K=40 while provisional). Misses are added to your SRS deck. |
+| **Woodpecker** | Fixed set of 50 puzzles near your rating, 4 cycles, stopwatch, target = half the previous cycle. |
+| **Lessons** | Curriculum tree (4 tiers) with 5 interactive starter lessons; finished exercises become SRS cards. |
+
+**No shifting calendar.** A session is built from whatever is due *now*, most-overdue first and capped at
+10 reviews, so missed days pause the queue instead of piling it up. Streaks earn a freeze every 7 days
+(max 2) which bridges missed days.
+
+**SM-2.** Clean first-try solve → 1d → 6d → interval × EF. Any wrong move, hint or "show solution" →
+repetitions 0, interval 1, and the card is re-queued in the current step until solved cleanly
+(graded only once per session).
+
+**Puzzle data** (`src/data/puzzles.json`, Lichess CSV schema): 105 real Lichess puzzles (CC0) taken from the
+test fixtures of Lichess's open-source puzzle generator, each re-verified with Stockfish 19
+(legal line, winning, unique first move). Themes are Lichess's own names. *Ratings are estimates*
+(the fixtures don't carry Lichess ratings): puzzles are ordered by an engine-derived difficulty
+signal and spread over 700–1900. `parseLichessCsv()` can import the full Lichess database later.
+
+**Persistence** is IndexedDB via Dexie (`src/db/db.ts`): plain-JSON rows with string keys and ISO day
+strings, one table per future Postgres table.
 
 ## Layout
 
@@ -29,7 +55,12 @@ src/
   hooks/useChessGame.ts   game state: record + view cursor, move/goTo/undo/load
   components/board/       ChessBoard (controlled chessground wrapper), PromotionDialog
   components/             MoveList, small UI primitives
-  pages/BoardLab.tsx      M1 sandbox page
+  lib/srs/ lib/rating/ lib/streak.ts lib/daily/plan.ts   SM-2, Elo, streak, daily queue (pure, tested)
+  lib/puzzles/            Lichess adapter + move judging
+  db/                     Dexie schema + repository (tested with fake-indexeddb)
+  data/                   puzzles.json, lessons.ts (curriculum)
+  components/puzzle/      PuzzlePlayer (shared by reviews, trainer, Woodpecker, lessons)
+  pages/                  Today, SessionStep, Puzzles, Woodpecker, Lessons, BoardLab
 ```
 
 ## Design notes

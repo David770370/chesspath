@@ -1,39 +1,82 @@
+import { useEffect } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from './db/db'
+import { ensureSeeded } from './db/repo'
+import { useRoute, navigate } from './lib/router'
+import { dayKey } from './lib/dates'
+import { viewStreak } from './lib/streak'
+import type { StepKey } from './lib/daily/plan'
 import { BoardLab } from './pages/BoardLab'
+import { TodayPage } from './pages/TodayPage'
+import { SessionStepPage } from './pages/SessionStepPage'
+import { PuzzlesPage } from './pages/PuzzlesPage'
+import { WoodpeckerPage } from './pages/WoodpeckerPage'
+import { LessonRoute, LessonsPage } from './pages/LessonsPage'
 
-const NAV = [
-  { label: 'Board Lab', ready: true },
-  { label: 'Daily Training', ready: false, milestone: 2 },
-  { label: 'Puzzles', ready: false, milestone: 2 },
-  { label: 'Endgames', ready: false, milestone: 3 },
-  { label: 'Game Review', ready: false, milestone: 3 },
-  { label: 'Play Bots', ready: false, milestone: 4 },
+const NAV: { label: string; path?: string; milestone?: number }[] = [
+  { label: 'Today', path: '' },
+  { label: 'Puzzles', path: 'puzzles' },
+  { label: 'Woodpecker', path: 'woodpecker' },
+  { label: 'Lessons', path: 'lessons' },
+  { label: 'Board Lab', path: 'board' },
+  { label: 'Endgames', milestone: 3 },
+  { label: 'Game Review', milestone: 3 },
+  { label: 'Play Bots', milestone: 4 },
 ]
+const STEP_KEYS: StepKey[] = ['warmup', 'reviews', 'sprint', 'lesson']
 
 export default function App() {
+  useEffect(() => void ensureSeeded(), [])
+  const route = useRoute()
+  const profile = useLiveQuery(() => db.profile.get('me'))
+  const streak = profile ? viewStreak(profile.streak, dayKey()) : undefined
+  const section = route[0] ?? ''
+  const activeSection = section === 'today' ? '' : section
+
+  let page
+  if (section === '' ) page = <TodayPage />
+  else if (section === 'today' && STEP_KEYS.includes(route[1] as StepKey)) page = <SessionStepPage key={route[1]} step={route[1] as StepKey} />
+  else if (section === 'puzzles') page = <PuzzlesPage />
+  else if (section === 'woodpecker') page = <WoodpeckerPage />
+  else if (section === 'lessons' && route[1]) page = <LessonRoute key={route[1]} id={route[1]} />
+  else if (section === 'lessons') page = <LessonsPage />
+  else if (section === 'board') page = <BoardLab />
+  else page = <p className="p-6">Page not found. <button className="underline" onClick={() => navigate('/')}>Go to Today</button></p>
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-stone-800 bg-stone-900">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <h1 className="text-lg font-bold tracking-tight">
+          <a href="#/" className="text-lg font-bold tracking-tight">
             Chess<span className="text-emerald-400">Path</span>
-          </h1>
-          <nav className="flex flex-wrap gap-1 text-sm">
-            {NAV.map((n) => (
-              <span
-                key={n.label}
-                aria-current={n.ready ? 'page' : undefined}
-                title={n.ready ? undefined : `Coming in Milestone ${n.milestone}`}
-                className={`rounded-md px-3 py-1 ${n.ready ? 'bg-stone-800 font-medium text-white' : 'cursor-not-allowed text-stone-500'}`}
-              >
-                {n.label}
-              </span>
-            ))}
+          </a>
+          <nav className="flex flex-1 flex-wrap gap-1 text-sm">
+            {NAV.map((n) =>
+              n.path !== undefined ? (
+                <a
+                  key={n.label}
+                  href={`#/${n.path}`}
+                  aria-current={activeSection === n.path ? 'page' : undefined}
+                  className={`rounded-md px-3 py-1 ${activeSection === n.path ? 'bg-stone-800 font-medium text-white' : 'text-stone-300 hover:bg-stone-800/60'}`}
+                >
+                  {n.label}
+                </a>
+              ) : (
+                <span key={n.label} title={`Coming in Milestone ${n.milestone}`} className="cursor-not-allowed rounded-md px-3 py-1 text-stone-600">
+                  {n.label}
+                </span>
+              ),
+            )}
           </nav>
+          {profile && (
+            <div className="flex items-center gap-3 text-sm tabular-nums" aria-label="Streak and rating">
+              <span title="Day streak">🔥 {streak?.current ?? 0}</span>
+              <span title="Puzzle rating" className="text-stone-400">♟ {profile.puzzleRating.rating}</span>
+            </div>
+          )}
         </div>
       </header>
-      <main>
-        <BoardLab />
-      </main>
+      <main>{page}</main>
     </div>
   )
 }
