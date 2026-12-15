@@ -122,6 +122,32 @@ After changing the code, run `npm run ios:sync` and press ▶ again.
   terms. Fine for your own devices; get advice before publishing.
 - Icon and launch screen are generated from `assets/` (`assets/icon.svg`).
 
+## Website + installable app (Netlify)
+
+The same code also runs as a website you can install on a phone or computer, and it works offline after the
+first visit (a service worker caches the app, Stockfish and puzzles; the Maia model is cached the first time you
+play a bot).
+
+1. Sign in at [netlify.com](https://netlify.com) with GitHub → **Add new site → Import an existing project** →
+   GitHub → pick `chesspath` (allow Netlify to see the private repo).
+2. Leave the settings as they are: `netlify.toml` already sets the build (`npm run build`, Node 24, publish
+   `dist`). Press **Deploy**. Each push to `main` redeploys.
+3. Open the site address (you can rename it under **Site configuration → Change site name**).
+
+Install it:
+
+- **iPhone/iPad:** Safari → Share → **Add to Home Screen**.
+- **Mac:** Safari → File → **Add to Dock**, or Chrome/Edge → the install icon in the address bar.
+- **Android / Windows:** Chrome/Edge → **Install app**.
+
+### Moving progress between devices
+
+Each copy (Xcode app, website, every browser) keeps its own progress on that device. Open **⚙ Settings →
+Backup**: *Download file* (or *Share…* / *Copy as text*) on one device, then *Restore* on the other. Restoring
+replaces that device's progress, after a confirmation. Downloading a backup now and then is also the best
+protection against lost storage: Safari may delete data of a site you haven't opened for 7 days, but not of one
+added to the Home Screen.
+
 ## Layout
 
 ```

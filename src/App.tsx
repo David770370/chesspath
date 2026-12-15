@@ -15,6 +15,7 @@ import { LessonRoute, LessonsPage } from './pages/LessonsPage'
 import { ReviewGameRoute, ReviewListPage } from './pages/ReviewPage'
 import { EndgameRoute, EndgamesPage } from './pages/EndgamesPage'
 import { PlayPage } from './pages/PlayPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 const NAV: { label: string; path?: string }[] = [
   { label: 'Today', path: '' },
@@ -29,7 +30,11 @@ const NAV: { label: string; path?: string }[] = [
 const STEP_KEYS: StepKey[] = ['warmup', 'reviews', 'sprint', 'lesson']
 
 export default function App() {
-  useEffect(() => void ensureSeeded(), [])
+  useEffect(() => {
+    void ensureSeeded()
+    // Ask the browser not to evict our IndexedDB under storage pressure (granted silently for installed apps).
+    void navigator.storage?.persist?.().catch(() => undefined)
+  }, [])
   const route = useRoute()
   const profile = useLiveQuery(() => db.profile.get('me'))
   const streak = profile ? viewStreak(profile.streak, dayKey()) : undefined
@@ -44,6 +49,7 @@ export default function App() {
   else if (section === 'lessons' && route[1]) page = <LessonRoute key={route[1]} id={route[1]} />
   else if (section === 'lessons') page = <LessonsPage />
   else if (section === 'play') page = <PlayPage />
+  else if (section === 'settings') page = <SettingsPage />
   else if (section === 'endgames' && route[1]) page = <EndgameRoute key={route[1]} id={route[1]} />
   else if (section === 'endgames') page = <EndgamesPage />
   else if (section === 'review' && route[1]) page = <ReviewGameRoute key={route[1]} id={route[1]} />
@@ -77,6 +83,7 @@ export default function App() {
             <div className="order-2 ml-auto flex items-center gap-3 text-sm tabular-nums lg:order-3 lg:ml-0" aria-label="Streak and rating">
               <span title="Day streak">🔥 {streak?.current ?? 0}</span>
               <span title="Puzzle rating" className="text-stone-400">♟ {profile.puzzleRating.rating}</span>
+              <a href="#/settings" title="Settings & backup" aria-label="Settings and backup" className={`rounded-md px-1.5 py-0.5 text-base hover:bg-stone-800 ${activeSection === 'settings' ? 'bg-stone-800' : ''}`}>⚙</a>
             </div>
           )}
         </div>
